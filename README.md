@@ -171,4 +171,4 @@ Group lists can include untagged blocks inside the group, by ID or first class (
 - **0.2 (24/11/2026):** layout editor; layout published as `--write-areas` / `--write-region` for themes, with Hive-only layout and compat rules; markup aligned with the Textpattern 5 proposal (`data-field`, `data-group`, `data-custom`, `data-region`, `data-section`); section rules use `data-section` instead of `:has()`; group short names; ordered group lists.
 - **0.1 (22/11/2026):** first release.
 
-Feedback is welcome in the [TXP5 Custom Fields Management](https://forum.textpattern.com/viewtopic.php?id=52669) forum thread or as GitHub issues.
+Feedback is welcome in the [all_arranged](https://forum.textpattern.com/viewtopic.php?pid=345258) forum thread.
