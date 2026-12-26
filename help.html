@@ -1,0 +1,228 @@
+<h1>all_arranged</h1>
+
+<p>Lays out the Textpattern Write tab with <span class="caps">CSS</span> grid areas. Fields and groups can be moved between columns and groups, relabelled, and shown or hidden per section, either by dragging them on the Write tab or with a small <span class="caps">JSON</span> object on the plugin&#8217;s Options page.</p>
+
+<p>The form is rebuilt on the server before it is sent, so there is no flash of the original layout and core&#8217;s JavaScript (async save, collapsing groups, custom-field refreshes) keeps working. Add <code>&amp;arranged=0</code> to a Write tab <span class="caps">URL</span> to see the page without the plugin.</p>
+
+<h2>Contents</h2>
+
+<ul>
+	<li><a href="#quick-start">Quick start</a></li>
+	<li><a href="#users">Who can change the layout</a></li>
+	<li><a href="#markup">Markup to target in <span class="caps">CSS</span></a></li>
+	<li><a href="#recipes"><span class="caps">CSS</span> recipes</a></li>
+	<li><a href="#themes">Themes</a></li>
+</ul>
+
+<h2 id="quick-start">Quick start</h2>
+
+<ol>
+	<li>Activate the plugin and open the Write tab.</li>
+	<li>Click <strong>Arrange layout</strong> in the Write heading.</li>
+	<li>Pick a <strong>Columns</strong> preset (9/3, 8/4, 6/6 or 3/9), drag fields and groups where you want them, and click <strong>Save layout</strong>.</li>
+</ol>
+
+<p>Labels, per-section rules and custom <span class="caps">CSS</span> are set on the plugin&#8217;s <strong>Options</strong> page. See the <span class="caps">README</span> on GitHub for the full <span class="caps">JSON</span> reference.</p>
+
+<h2 id="users">Who can change the layout</h2>
+
+<p>By default every Publisher can use <strong>Arrange layout</strong> and the Options page. To limit both to named users, add their login names to <code>textpattern/config.php</code>:</p>
+
+<pre><code>define(&#39;ALL_ARRANGED_USERS&#39;, &#39;donald&#39;);          // one user
+define(&#39;ALL_ARRANGED_USERS&#39;, &#39;donald, alice&#39;);   // several</code></pre>
+
+<p>Everyone else still gets the arranged layout, but no <strong>Arrange layout</strong> button, and saves or resets from them are refused.</p>
+
+<h2 id="markup">Markup to target in <span class="caps">CSS</span></h2>
+
+<pre><code>&lt;form id=&quot;article_form&quot; data-section=&quot;products&quot;&gt;
+  &lt;div class=&quot;txp-layout txp-write&quot;&gt;
+    &lt;div class=&quot;txp-write-region&quot; data-region=&quot;main&quot;&gt;
+      &lt;div class=&quot;txp-form-field title&quot; data-field=&quot;title&quot;&gt;…&lt;/div&gt;
+      &lt;div class=&quot;txp-form-field custom-field …&quot; data-field=&quot;product-dimensions&quot; data-custom=&quot;5&quot;&gt;…&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;txp-write-region&quot; data-region=&quot;side&quot;&gt;
+      &lt;section class=&quot;txp-details&quot; data-group=&quot;dates&quot;&gt;
+        &lt;h3 class=&quot;txp-summary&quot;&gt;…&lt;/h3&gt;
+        &lt;div class=&quot;toggle&quot; style=&quot;display: block&quot;&gt;…fields…&lt;/div&gt;
+      &lt;/section&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/form&gt;</code></pre>
+
+<table>
+		<tr>
+			<th>Attribute </th>
+			<th>On </th>
+			<th>Value </th>
+		</tr>
+		<tr>
+			<td> <code>data-region</code> </td>
+			<td> each column </td>
+			<td> region name from the layout (<code>main</code>, <code>side</code>, …) </td>
+		</tr>
+		<tr>
+			<td> <code>data-field</code> </td>
+			<td> every field </td>
+			<td> e.g. <code>title</code>, <code>body</code>, <code>excerpt</code>, a custom field&#8217;s name without <code>cf-</code> </td>
+		</tr>
+		<tr>
+			<td> <code>data-custom</code> </td>
+			<td> custom fields </td>
+			<td> the field number </td>
+		</tr>
+		<tr>
+			<td> <code>data-group</code> </td>
+			<td> every group </td>
+			<td> <code>sort</code>, <code>dates</code>, <code>categories</code>, <code>meta</code>, <code>comments</code>, <code>image</code>, <code>custom-field</code>, <code>extended</code> </td>
+		</tr>
+		<tr>
+			<td> <code>data-section</code> </td>
+			<td> the form </td>
+			<td> the selected section, updated live when the Section select changes </td>
+		</tr>
+</table>
+
+<p><strong>Don&#8217;t use <code>data-field</code> to style the save buttons or the author line.</strong> Core replaces them with fresh markup after every save, so the plugin&#8217;s attributes are lost. Use their own selectors instead, e.g. <code>.txp-save-zone</code>.</p>
+
+<h2 id="recipes"><span class="caps">CSS</span> recipes</h2>
+
+<p>These are for layouts other than Hive&#8217;s default 9/3 split, where a column is wide enough for more than one panel or field side by side. Paste them into <strong>Custom <span class="caps">CSS</span></strong> on the Options page (loaded on the Write tab only), or put them in your admin theme.</p>
+
+<p>A few things they have in common:</p>
+
+<ul>
+	<li><code>repeat(auto-fit, minmax(min(100%, 24ch), 1fr))</code> makes as many columns as fit, each at least <code>24ch</code> wide. <code>min(100%, …)</code> stops a column overflowing when the region is narrower than that, so the same rule works on a phone.</li>
+	<li><code>auto-fit</code> stretches the panels to fill the row when there are only a few. Use <code>auto-fill</code> instead to keep every column the same width, leaving empty space at the end of a short row.</li>
+	<li>Hive gives each group <code>margin: 1em 0</code>. Inside a grid, margins don&#8217;t collapse and add to the gap, so the recipes set <code>margin-block: 0</code> and use <code>gap</code> for the spacing.</li>
+	<li>Change the <code>ch</code> values to suit your content: smaller for checkboxes and short inputs, larger for textareas.</li>
+</ul>
+
+<h3>1. Panels side by side in a wide side column</h3>
+
+<p>With a 6/6 or 8/4 split, the side column has room for two or three groups in a row.</p>
+
+<pre><code>#article_form [data-region=&quot;side&quot;] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24ch), 1fr));
+  gap: 1em 1.5rem;
+  align-items: start;
+}
+
+#article_form [data-region=&quot;side&quot;] &gt; * {
+  margin-block: 0;
+}
+
+/* Save buttons and Expand all / Collapse all keep the full width. */
+#article_form [data-region=&quot;side&quot;] &gt; :is(.txp-save-zone, [data-field=&quot;pane-actions&quot;]) {
+  grid-column: 1 / -1;
+}</code></pre>
+
+<p><code>align-items: start</code> stops a short group stretching to the height of a tall neighbour, which matters when groups are collapsed.</p>
+
+<h3>2. Fields side by side in the main column</h3>
+
+<p>The same idea for the main column, with the long-form fields kept full width.</p>
+
+<pre><code>#article_form [data-region=&quot;main&quot;] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 32ch), 1fr));
+  gap: 1em 1.5rem;
+  align-items: start;
+}
+
+#article_form [data-region=&quot;main&quot;] &gt; * {
+  margin-block: 0;
+}
+
+#article_form [data-region=&quot;main&quot;] &gt; :is(
+  [data-field=&quot;pane-header&quot;],
+  [data-field=&quot;title&quot;],
+  [data-field=&quot;body&quot;],
+  [data-field=&quot;excerpt&quot;],
+  [data-group]
+) {
+  grid-column: 1 / -1;
+}</code></pre>
+
+<p>Short fields (custom fields, <span class="caps">URL</span>-only title and so on) then sit two or three to a row between the full-width ones, in the order the layout gives them.</p>
+
+<h3>3. Fields side by side inside a group</h3>
+
+<p>Useful for the Custom fields group, where core wraps the fields in a <code>.txp-container</code> div inside the group&#8217;s <code>.toggle</code>:</p>
+
+<pre><code>#article_form [data-group=&quot;custom-field&quot;] .txp-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20ch), 1fr));
+  gap: 0 1.5rem;
+  grid-auto-flow: dense;
+}
+
+/* Fields with long content take a whole row. */
+#article_form [data-group=&quot;custom-field&quot;] .txp-container &gt; :is(.cf-description, .cf-notes) {
+  grid-column: 1 / -1;
+}</code></pre>
+
+<p>Put the grid on <code>.txp-container</code>, not on <code>.toggle</code>. Core opens and closes a group by setting an inline <code>display: block</code> or <code>display: none</code> on <code>.toggle</code>, which beats any stylesheet rule; the inner container is left alone, so it needs no <code>!important</code> and closes with its group. Replace <code>.cf-description, .cf-notes</code> with your own long fields (core gives each custom field a <code>custom-N</code> class; glz_custom_fields adds <code>cf-name</code>). Fields that all_arranged moves into the group from elsewhere sit after the container, not inside it, so they keep their own full-width row.</p>
+
+<p><code>grid-auto-flow: dense</code> lets later short fields fill gaps left beside a full-width one. Leave it out if the field order matters more than tidiness.</p>
+
+<p><strong>Groups without an inner container</strong> (Date and time, Sort and display, Meta) have their fields directly in <code>.toggle</code>. To lay those out, the grid has to go on <code>.toggle</code> itself, which means <code>!important</code> to beat the inline style, and matching only <code>[style*=&quot;block&quot;]</code> so a closed group stays closed, as in recipe 4.</p>
+
+<h3>4. Let a group adapt to its column, not the window</h3>
+
+<p>Container queries size a group&#8217;s contents by the width of the column it&#8217;s in, so the same rule works whether you put the group in a narrow or a wide region.</p>
+
+<pre><code>#article_form .txp-write-region {
+  container: region / inline-size;
+}
+
+@container region (width &gt; 40rem) {
+  /* Publish and expiry dates side by side when the column is wide enough.
+     No inner container in this group, so the grid goes on .toggle (see recipe 3). */
+  #article_form [data-group=&quot;dates&quot;] &gt; .toggle[style*=&quot;block&quot;] {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.5rem;
+  }
+}</code></pre>
+
+<h3>5. A different column split for one section</h3>
+
+<p>The layout is published as <code>--write-areas</code> on <code>.txp-write</code>. Override it for a section rather than setting <code>grid-template-areas</code> directly, so the columns still stack on narrow screens.</p>
+
+<pre><code>#article_form[data-section=&quot;products&quot;] .txp-write {
+  --write-areas: &quot;main main main main side side side side side side side side&quot;;
+}</code></pre>
+
+<p>Each row has 12 names, one per track of the 12-column grid. Combine this with recipe 1 so the wider side column actually uses the space.</p>
+
+<h3>6. Keep inputs readable in wide columns</h3>
+
+<p>Text inputs stretched across a wide column are hard to scan. Cap their width:</p>
+
+<pre><code>#article_form .txp-write-region :is(input[type=&quot;text&quot;], select, textarea) {
+  max-inline-size: 60ch;
+}</code></pre>
+
+<p>Leave out <code>textarea</code> if you want the body and excerpt to use the full width.</p>
+
+<h3>Showing and hiding fields per section</h3>
+
+<p>Prefer the <code>sections</code> setting on the Options page to <span class="caps">CSS</span> for this: the layout editor knows about it and can show hidden items while you arrange. For finer control inside a group, <code>data-section</code> works in <span class="caps">CSS</span> too:</p>
+
+<pre><code>#article_form:is([data-section=&quot;journal&quot;], [data-section=&quot;projects&quot;])
+  [data-group=&quot;custom-field&quot;] .txp-form-field:not([data-field=&quot;type&quot;], [data-field=&quot;material&quot;]) {
+  display: none;
+}</code></pre>
+
+<h2 id="themes">Themes</h2>
+
+<p>The plugin publishes the layout as two <span class="caps">CSS</span> custom properties: <code>--write-areas</code> on <code>.txp-write</code> (the <code>grid-template-areas</code> value) and <code>--write-region</code> on each region (its area name).</p>
+
+<p>With Hive, hiveNeutral or another Hive-based theme, the plugin applies them itself above Hive&#8217;s 61.25em breakpoint. Other themes get only the variables and apply them in their own layout:</p>
+
+<pre><code>@media (width &gt;= 61.25em) {
+  #article_form .txp-write { grid-template-areas: var(--write-areas); }
+  #article_form .txp-write-region { grid-area: var(--write-region); }
+}</code></pre>

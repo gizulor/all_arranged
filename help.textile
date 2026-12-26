@@ -1,0 +1,196 @@
+h1. all_arranged
+
+Lays out the Textpattern Write tab with CSS grid areas. Fields and groups can be moved between columns and groups, relabelled, and shown or hidden per section, either by dragging them on the Write tab or with a small JSON object on the plugin's Options page.
+
+The form is rebuilt on the server before it is sent, so there is no flash of the original layout and core's JavaScript (async save, collapsing groups, custom-field refreshes) keeps working. Add @&arranged=0@ to a Write tab URL to see the page without the plugin.
+
+h2. Contents
+
+* "Quick start":#quick-start
+* "Who can change the layout":#users
+* "Markup to target in CSS":#markup
+* "CSS recipes":#recipes
+* "Themes":#themes
+
+h2(#quick-start). Quick start
+
+# Activate the plugin and open the Write tab.
+# Click *Arrange layout* in the Write heading.
+# Pick a *Columns* preset (9/3, 8/4, 6/6 or 3/9), drag fields and groups where you want them, and click *Save layout*.
+
+Labels, per-section rules and custom CSS are set on the plugin's *Options* page. See the README on GitHub for the full JSON reference.
+
+h2(#users). Who can change the layout
+
+By default every Publisher can use *Arrange layout* and the Options page. To limit both to named users, add their login names to @textpattern/config.php@:
+
+bc. define('ALL_ARRANGED_USERS', 'donald');          // one user
+define('ALL_ARRANGED_USERS', 'donald, alice');   // several
+
+Everyone else still gets the arranged layout, but no *Arrange layout* button, and saves or resets from them are refused.
+
+h2(#markup). Markup to target in CSS
+
+bc. <form id="article_form" data-section="products">
+  <div class="txp-layout txp-write">
+    <div class="txp-write-region" data-region="main">
+      <div class="txp-form-field title" data-field="title">…</div>
+      <div class="txp-form-field custom-field …" data-field="product-dimensions" data-custom="5">…</div>
+    </div>
+    <div class="txp-write-region" data-region="side">
+      <section class="txp-details" data-group="dates">
+        <h3 class="txp-summary">…</h3>
+        <div class="toggle" style="display: block">…fields…</div>
+      </section>
+    </div>
+  </div>
+</form>
+
+|_. Attribute |_. On |_. Value |
+| @data-region@ | each column | region name from the layout (@main@, @side@, …) |
+| @data-field@ | every field | e.g. @title@, @body@, @excerpt@, a custom field's name without @cf-@ |
+| @data-custom@ | custom fields | the field number |
+| @data-group@ | every group | @sort@, @dates@, @categories@, @meta@, @comments@, @image@, @custom-field@, @extended@ |
+| @data-section@ | the form | the selected section, updated live when the Section select changes |
+
+*Don't use @data-field@ to style the save buttons or the author line.* Core replaces them with fresh markup after every save, so the plugin's attributes are lost. Use their own selectors instead, e.g. @.txp-save-zone@.
+
+h2(#recipes). CSS recipes
+
+These are for layouts other than Hive's default 9/3 split, where a column is wide enough for more than one panel or field side by side. Paste them into *Custom CSS* on the Options page (loaded on the Write tab only), or put them in your admin theme.
+
+A few things they have in common:
+
+* @repeat(auto-fit, minmax(min(100%, 24ch), 1fr))@ makes as many columns as fit, each at least @24ch@ wide. @min(100%, …)@ stops a column overflowing when the region is narrower than that, so the same rule works on a phone.
+* @auto-fit@ stretches the panels to fill the row when there are only a few. Use @auto-fill@ instead to keep every column the same width, leaving empty space at the end of a short row.
+* Hive gives each group @margin: 1em 0@. Inside a grid, margins don't collapse and add to the gap, so the recipes set @margin-block: 0@ and use @gap@ for the spacing.
+* Change the @ch@ values to suit your content: smaller for checkboxes and short inputs, larger for textareas.
+
+h3. 1. Panels side by side in a wide side column
+
+With a 6/6 or 8/4 split, the side column has room for two or three groups in a row.
+
+bc.. #article_form [data-region="side"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24ch), 1fr));
+  gap: 1em 1.5rem;
+  align-items: start;
+}
+
+#article_form [data-region="side"] > * {
+  margin-block: 0;
+}
+
+/* Save buttons and Expand all / Collapse all keep the full width. */
+#article_form [data-region="side"] > :is(.txp-save-zone, [data-field="pane-actions"]) {
+  grid-column: 1 / -1;
+}
+
+p. @align-items: start@ stops a short group stretching to the height of a tall neighbour, which matters when groups are collapsed.
+
+h3. 2. Fields side by side in the main column
+
+The same idea for the main column, with the long-form fields kept full width.
+
+bc.. #article_form [data-region="main"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 32ch), 1fr));
+  gap: 1em 1.5rem;
+  align-items: start;
+}
+
+#article_form [data-region="main"] > * {
+  margin-block: 0;
+}
+
+#article_form [data-region="main"] > :is(
+  [data-field="pane-header"],
+  [data-field="title"],
+  [data-field="body"],
+  [data-field="excerpt"],
+  [data-group]
+) {
+  grid-column: 1 / -1;
+}
+
+p. Short fields (custom fields, URL-only title and so on) then sit two or three to a row between the full-width ones, in the order the layout gives them.
+
+h3. 3. Fields side by side inside a group
+
+Useful for the Custom fields group, where core wraps the fields in a @.txp-container@ div inside the group's @.toggle@:
+
+bc.. #article_form [data-group="custom-field"] .txp-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20ch), 1fr));
+  gap: 0 1.5rem;
+  grid-auto-flow: dense;
+}
+
+/* Fields with long content take a whole row. */
+#article_form [data-group="custom-field"] .txp-container > :is(.cf-description, .cf-notes) {
+  grid-column: 1 / -1;
+}
+
+p. Put the grid on @.txp-container@, not on @.toggle@. Core opens and closes a group by setting an inline @display: block@ or @display: none@ on @.toggle@, which beats any stylesheet rule; the inner container is left alone, so it needs no @!important@ and closes with its group. Replace @.cf-description, .cf-notes@ with your own long fields (core gives each custom field a @custom-N@ class; glz_custom_fields adds @cf-name@). Fields that all_arranged moves into the group from elsewhere sit after the container, not inside it, so they keep their own full-width row.
+
+@grid-auto-flow: dense@ lets later short fields fill gaps left beside a full-width one. Leave it out if the field order matters more than tidiness.
+
+*Groups without an inner container* (Date and time, Sort and display, Meta) have their fields directly in @.toggle@. To lay those out, the grid has to go on @.toggle@ itself, which means @!important@ to beat the inline style, and matching only @[style*="block"]@ so a closed group stays closed, as in recipe 4.
+
+h3. 4. Let a group adapt to its column, not the window
+
+Container queries size a group's contents by the width of the column it's in, so the same rule works whether you put the group in a narrow or a wide region.
+
+bc.. #article_form .txp-write-region {
+  container: region / inline-size;
+}
+
+@container region (width > 40rem) {
+  /* Publish and expiry dates side by side when the column is wide enough.
+     No inner container in this group, so the grid goes on .toggle (see recipe 3). */
+  #article_form [data-group="dates"] > .toggle[style*="block"] {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.5rem;
+  }
+}
+
+h3. 5. A different column split for one section
+
+The layout is published as @--write-areas@ on @.txp-write@. Override it for a section rather than setting @grid-template-areas@ directly, so the columns still stack on narrow screens.
+
+bc. #article_form[data-section="products"] .txp-write {
+  --write-areas: "main main main main side side side side side side side side";
+}
+
+Each row has 12 names, one per track of the 12-column grid. Combine this with recipe 1 so the wider side column actually uses the space.
+
+h3. 6. Keep inputs readable in wide columns
+
+Text inputs stretched across a wide column are hard to scan. Cap their width:
+
+bc. #article_form .txp-write-region :is(input[type="text"], select, textarea) {
+  max-inline-size: 60ch;
+}
+
+Leave out @textarea@ if you want the body and excerpt to use the full width.
+
+h3. Showing and hiding fields per section
+
+Prefer the @sections@ setting on the Options page to CSS for this: the layout editor knows about it and can show hidden items while you arrange. For finer control inside a group, @data-section@ works in CSS too:
+
+bc. #article_form:is([data-section="journal"], [data-section="projects"])
+  [data-group="custom-field"] .txp-form-field:not([data-field="type"], [data-field="material"]) {
+  display: none;
+}
+
+h2(#themes). Themes
+
+The plugin publishes the layout as two CSS custom properties: @--write-areas@ on @.txp-write@ (the @grid-template-areas@ value) and @--write-region@ on each region (its area name).
+
+With Hive, hiveNeutral or another Hive-based theme, the plugin applies them itself above Hive's 61.25em breakpoint. Other themes get only the variables and apply them in their own layout:
+
+bc. @media (width >= 61.25em) {
+  #article_form .txp-write { grid-template-areas: var(--write-areas); }
+  #article_form .txp-write-region { grid-area: var(--write-region); }
+}

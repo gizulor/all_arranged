@@ -19,6 +19,16 @@
  * Append &arranged=0 to the Write tab URL to bypass everything.
  */
 
+/**
+ * Who may change the layout: the Arrange layout button, its save/reset, and the Options page.
+ * Comma-separated login names, e.g. 'donald' or 'donald, alice'. Empty = all Publishers.
+ * Better set in textpattern/config.php, so plugin updates don't reset it:
+ *     define('ALL_ARRANGED_USERS', 'donald');
+ */
+if (!defined('ALL_ARRANGED_USERS')) {
+    define('ALL_ARRANGED_USERS', '');
+}
+
 if (txpinterface === 'admin') {
     add_privs('plugin_prefs.all_arranged', '1');
     register_callback('all_arranged_options', 'plugin_prefs.all_arranged');
@@ -722,6 +732,26 @@ function all_arranged_css_string($s)
 }
 
 /**
+ * Is the admin theme Hive, hiveNeutral, or built on Hive's class?
+ * Those get the plugin's own layout and Hive compat rules; other themes are
+ * expected to apply --write-areas / --write-region themselves.
+ */
+
+function all_arranged_hive_theme()
+{
+    try {
+        $theme = \Textpattern\Admin\Theme::init();
+    } catch (\Throwable $e) {
+        $theme = null;
+    }
+
+    $name = strtolower($theme && isset($theme->name) ? (string) $theme->name : (string) get_pref('theme_name', 'hive'));
+
+    return in_array($name, array('hive', 'hiveneutral'), true)
+        || ($theme && class_exists('hive_theme', false) && $theme instanceof \hive_theme);
+}
+
+/**
  * CSS selector for a config key: field, group (short name or full ID) or custom-N.
  */
 
@@ -747,11 +777,40 @@ function all_arranged_head()
 
     $config = all_arranged_config();
     $areas = implode(' ', array_map('all_arranged_css_string', $config['areas']));
-    $place = '';
+
+    // The layout, published as variables for the theme to apply:
+    // --write-areas on .txp-write, --write-region on each region.
+    $vars = "    #article_form .txp-write { --write-areas: {$areas}; }\n";
 
     foreach (array_keys($config['regions']) as $name) {
-        $place .= '        #article_form .txp-write-region[data-region=' . all_arranged_css_string($name) . '] { grid-area: ' . preg_replace('/[^\w-]/', '', $name) . "; }\n";
+        $vars .= '    #article_form .txp-write-region[data-region=' . all_arranged_css_string($name) . '] { --write-region: ' . preg_replace('/[^\w-]/', '', $name) . "; }\n";
     }
+
+    // Hive (and themes built on it) doesn't know the region markup, so the
+    // plugin applies the layout itself and replaces the Hive rules it broke.
+    // Other themes apply the variables in their own layout (e.g. core/write).
+    $hive = all_arranged_hive_theme() ? <<<'EOT'
+    /* Layout for Hive: regions stack full width, side by side above Hive's breakpoint. */
+    #article_form .txp-write > .txp-write-region { grid-column: 1 / -1; min-width: 0; }
+
+    @media (width > 61.25em) {
+        #article_form .txp-write { grid-template-areas: var(--write-areas); }
+        #article_form .txp-write > .txp-write-region { grid-column: auto; grid-area: var(--write-region); }
+    }
+
+    /* Hive compat: replaces #main_content .text rules lost with the wrappers. */
+    #article_form [data-arranged-from="text"] input { font-size: 1.2307692rem; }
+    #article_form [data-arranged-from="text"] textarea { font-size: 1.2307692rem; line-height: 1.5; }
+    #article_form [data-arranged-from="text"].title input { width: 100%; font-size: 1.5384615rem; font-weight: 700; }
+    #article_form .txp-write .author small { display: block; margin-top: -1em; color: var(--clr-text-demoted); }
+
+    @media (max-width: 47em) {
+        #article_form [data-arranged-from="text"] :is(input, textarea),
+        #article_form [data-arranged-from="text"].title input { font-size: 1rem; }
+    }
+
+EOT
+    : '';
 
     // Section visibility, from the form's data-section.
     $sections = '';
@@ -770,7 +829,8 @@ function all_arranged_head()
                 $matches[] = '[data-section=' . all_arranged_css_string($section) . ']';
             }
 
-            $sections .= '    #article_form' . sprintf($wrap, implode(', ', $matches)) . ' ' . $target . " { display: none; }\n";
+            // :not(.all-arrange-show-hidden) lets the layout editor reveal these items on request.
+            $sections .= '    #article_form:not(.all-arrange-show-hidden)' . sprintf($wrap, implode(', ', $matches)) . ' ' . $target . " { display: none; }\n";
         }
     }
 
@@ -779,25 +839,9 @@ function all_arranged_head()
 
     echo <<<EOT
 <style id="all_arranged">
-    /* Narrow: regions stack full width, as Hive's columns do. */
-    #article_form .txp-write > .txp-write-region { grid-column: 1 / -1; min-width: 0; }
-
-    @media (width > 61.25em) {
-        #article_form .txp-write { grid-template-areas: {$areas}; }
-{$place}    }
-
-    /* Hive compat: replaces #main_content .text rules lost with the wrappers. */
-    #article_form [data-arranged-from="text"] input { font-size: 1.2307692rem; }
-    #article_form [data-arranged-from="text"] textarea { font-size: 1.2307692rem; line-height: 1.5; }
-    #article_form [data-arranged-from="text"].title input { width: 100%; font-size: 1.5384615rem; font-weight: 700; }
-    #article_form .txp-write .author small { display: block; margin-top: -1em; color: var(--clr-text-demoted); }
-
-    @media (max-width: 47em) {
-        #article_form [data-arranged-from="text"] :is(input, textarea),
-        #article_form [data-arranged-from="text"].title input { font-size: 1rem; }
-    }
-
-    /* Section visibility. */
+    /* Layout variables. */
+{$vars}
+{$hive}    /* Section visibility. */
 {$sections}
     /* Custom CSS (Options). */
 {$custom}
@@ -818,13 +862,29 @@ function all_arranged_head()
 
 EOT;
 
-    if (has_privs('plugin_prefs.all_arranged')) {
+    if (all_arranged_can_arrange()) {
         all_arranged_editor_assets($config);
     }
 }
 
+/**
+ * True if the current user may change the layout (see ALL_ARRANGED_USERS).
+ */
+function all_arranged_can_arrange()
+{
+    global $txp_user;
+
+    if (!has_privs('plugin_prefs.all_arranged')) {
+        return false;
+    }
+
+    $users = array_filter(array_map('trim', explode(',', strtolower((string) ALL_ARRANGED_USERS))), 'strlen');
+
+    return !$users || in_array(strtolower((string) $txp_user), $users, true);
+}
+
 /* -------------------------------------------------------------------------
- * Layout editor (Publishers only)
+ * Layout editor (Publishers, or the users named in ALL_ARRANGED_USERS)
  * ---------------------------------------------------------------------- */
 
 function all_arranged_editor_assets($config)
@@ -842,8 +902,9 @@ function all_arranged_editor_assets($config)
     .all-arranging-body { padding-bottom: 6em; }
 
     #article_form.all-arranging :is(input, select, textarea, button, a, label, .txp-summary) { pointer-events: none; }
-    #article_form.all-arranging section[data-group] > :not(h3) { display: block !important; min-height: 2.5em; outline: 1px dashed rgb(0 0 0 / .25); outline-offset: 2px; }
-    #article_form.all-arranging [data-arrange-hidden] { display: block !important; opacity: .45; }
+    #article_form.all-arranging section[data-group] > :not(h3) { min-height: 2.5em; outline: 1px dashed rgb(0 0 0 / .25); outline-offset: 2px; }
+    #article_form.all-arranging [data-arrange-hidden] { opacity: .45; }
+    .all-arrange-bar label { white-space: nowrap; }
     #article_form.all-arranging .txp-write-region { min-height: 4em; outline: 2px dashed rgb(0 0 0 / .2); outline-offset: 6px; }
 
     #article_form.all-arranging :is(.txp-write-region, section[data-group] > :not(h3), .txp-container) > [data-field],
@@ -922,7 +983,8 @@ function all_arranged_editor_assets($config)
                 return;
             }
 
-            // Show items hidden by section rules (dimmed) so they can be placed too.
+            // Mark items hidden in this section. They stay hidden, so the page
+            // looks as it will after saving, unless "Show hidden items" is ticked.
             $form.find('[data-field], [data-group]').each(function () {
                 if (getComputedStyle(this).display === 'none') {
                     this.setAttribute('data-arrange-hidden', '');
@@ -932,8 +994,18 @@ function all_arranged_editor_assets($config)
             $form.addClass('all-arranging');
             $('body').addClass('all-arranging-body');
 
+            var $contents = groupContents();
+
+            // Open collapsed groups the way core does (jQuery .show()), so they
+            // look as they do when expanded normally. Not saved: Save and
+            // Cancel both reload the page.
+            $contents.each(function () {
+                if (getComputedStyle(this).display === 'none') {
+                    $(this).show();
+                }
+            });
+
             var $regions = $layout.children('.txp-write-region'),
-                $contents = groupContents(),
                 $containers = $contents.children('.txp-container'),
                 $targets = $regions.add($contents),
                 common = {tolerance: 'pointer', placeholder: 'all-arrange-placeholder', forcePlaceholderSize: true, cursor: 'grabbing'};
@@ -983,12 +1055,26 @@ function all_arranged_editor_assets($config)
 
             $cols.on('change', function () {
                 chosenAreas = this.value ? presetAreas(this.value) : null;
-                $layout.css('grid-template-areas', chosenAreas ? '"' + chosenAreas + '"' : '');
+
+                // Preview through the same variable the theme reads, so its breakpoint still applies.
+                if (chosenAreas) {
+                    $layout[0].style.setProperty('--write-areas', '"' + chosenAreas + '"');
+                } else {
+                    $layout[0].style.removeProperty('--write-areas');
+                }
             });
+
+            var hiddenCount = $form.find('[data-arrange-hidden]').length,
+                $showHidden = hiddenCount ? $('<label></label>')
+                    .append($('<input type="checkbox">').on('change', function () {
+                        $form.toggleClass('all-arrange-show-hidden', this.checked);
+                    }))
+                    .append(' Show items hidden in this section (' + hiddenCount + ')') : '';
 
             $bar = $('<div class="all-arrange-bar" role="toolbar" aria-label="Arrange layout"></div>')
                 .append('<strong>Arrange layout</strong>')
                 .append(twoRegions ? $('<label>Columns </label>').append($cols) : '')
+                .append($showHidden)
                 .append($('<button type="button" class="publish">Save layout</button>').on('click', save))
                 .append($('<button type="button">Cancel</button>').on('click', function () { location.reload(); }))
                 .append($('<button type="button">Reset to default</button>').on('click', reset))
@@ -1078,6 +1164,10 @@ EOT;
 
 function all_arranged_arrange_save()
 {
+    if (!all_arranged_can_arrange()) {
+        all_arranged_json(array('ok' => false, 'error' => 'you are not allowed to change this layout.'));
+    }
+
     if (!bouncer('arrange_save', array('arrange_save' => true))) {
         all_arranged_json(array('ok' => false, 'error' => 'invalid or expired token; reload the page.'));
     }
@@ -1157,6 +1247,13 @@ function all_arranged_options($event, $step)
 {
     if ($step === 'arrange_save') {
         all_arranged_arrange_save();
+    }
+
+    if (!all_arranged_can_arrange()) {
+        pagetop('all_arranged');
+        echo graf('The layout can only be changed by: ' . txpspecialchars(ALL_ARRANGED_USERS) . '.', array('class' => 'alert-block warning'));
+
+        return;
     }
 
     $message = '';

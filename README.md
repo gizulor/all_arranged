@@ -2,7 +2,7 @@
 
 A Textpattern plugin that lays out the Write tab with CSS grid areas, configured with a small JSON object or by dragging items on the Write tab itself.
 
-- **Layout editor:** Publishers can drag fields and groups into place on the Write tab, pick a column split and save.
+- **Layout editor:** Publishers (or only the users you name) can drag fields and groups into place on the Write tab, pick a column split and save.
 - **Regions:** Hive's two fixed columns are replaced by named regions placed with `grid-template-areas`. Any field or group can go in any region, in any order.
 - **Groups:** fields can be moved into other groups (e.g. media custom fields into the Article image group).
 - **Labels:** field labels and group headings can be renamed, on the Write tab only.
@@ -44,6 +44,28 @@ The rebuilt form follows the markup proposed for Textpattern 5 on the forum, so 
 - `data-group` on every group, using a short name (`txp-image-group` → `image`)
 - `data-section` on the form, updated when the Section select changes
 
+### Themes
+
+The plugin publishes the layout as two CSS custom properties:
+
+- `--write-areas` on `.txp-write`: the `grid-template-areas` value
+- `--write-region` on each `.txp-write-region`: that region's area name
+
+With **Hive** or **hiveNeutral** (or a theme built on Hive's class), the plugin applies them itself above Hive's 61.25em breakpoint, and recreates the Hive rules that relied on the removed wrappers (larger title and body text).
+
+**Other themes** get only the variables, so the theme decides when regions sit side by side and how they look:
+
+```css
+@media (width >= 61.25em) {
+  #article_form .txp-write { grid-template-areas: var(--write-areas); }
+  #article_form .txp-write-region { grid-area: var(--write-region); }
+}
+```
+
+### CSS recipes
+
+[help.textile](help.textile) (also shown under **Help** on the Plugins panel) has CSS snippets for layouts other than Hive's default 9/3 split: panels side by side in a wide column, fields in columns inside a group, container queries, a different column split per section, and more.
+
 ## Requirements
 
 - Textpattern 4.9 (tested with 4.9.2)
@@ -55,13 +77,13 @@ Tested alongside glz_custom_fields 2.0.6. Disable bot_write_tab_customize (or an
 
 ## Installation
 
-1. Zip a folder named `all_arranged` containing `all_arranged.php` and `manifest.json`, and upload it on **Admin → Plugins**. (GitHub's "Download ZIP" names the folder `all_arranged-main`, so rename it first.)
+1. Zip a folder named `all_arranged` containing `all_arranged.php`, `manifest.json`, `help.textile` and `help.html`, and upload it on **Admin → Plugins**. (GitHub's "Download ZIP" names the folder `all_arranged-main`, so rename it first.)
 2. Activate the plugin.
 3. Open the Write tab and click **Arrange layout**, or enter a layout on the plugin's **Options** page.
 
 ## Layout editor
 
-Click **Arrange layout** in the Write heading (Publishers only). In arrange mode:
+Click **Arrange layout** in the Write heading. In arrange mode:
 
 - inputs are disabled, every group is opened, and each draggable item shows its key;
 - items hidden by section rules are shown dimmed, so they can still be placed;
@@ -72,6 +94,17 @@ Click **Arrange layout** in the Write heading (Publishers only). In arrange mode
 The bar at the bottom of the screen has a **Columns** preset (9/3, 8/4, 6/6, or sidebar on the left at 3/9), **Save layout**, **Cancel**, and **Reset to default** (click twice to confirm).
 
 Saving writes only `regions`, `groups` and `areas`. Labels, section rules and custom CSS are kept, so they can still be edited on the Options page.
+
+### Who can change the layout
+
+By default every Publisher sees **Arrange layout** and can use the Options page. To limit both to particular users, add their login names to `textpattern/config.php`:
+
+```php
+define('ALL_ARRANGED_USERS', 'donald');          // one user
+define('ALL_ARRANGED_USERS', 'donald, alice');   // several
+```
+
+Everyone else still gets the arranged layout, but no **Arrange layout** button, and the Options page only says who can change it. Saves and resets from anyone else are refused. The setting can also go at the top of the plugin file, but `config.php` survives plugin updates and isn't overwritten when a database is copied between sites.
 
 ## Configuration
 
@@ -134,7 +167,8 @@ Group lists can include untagged blocks inside the group, by ID or first class (
 
 ## Changes
 
-- **0.2 (24/11/2026):** layout editor; markup aligned with the Textpattern 5 proposal (`data-field`, `data-group`, `data-custom`, `data-region`, `data-section`); section rules use `data-section` instead of `:has()`; group short names; ordered group lists.
+- **0.2.1 (27/12/2026):** `ALL_ARRANGED_USERS` limits the layout editor and Options page to named users; arrange mode no longer forces hidden items visible; help file with CSS recipes.
+- **0.2 (24/11/2026):** layout editor; layout published as `--write-areas` / `--write-region` for themes, with Hive-only layout and compat rules; markup aligned with the Textpattern 5 proposal (`data-field`, `data-group`, `data-custom`, `data-region`, `data-section`); section rules use `data-section` instead of `:has()`; group short names; ordered group lists.
 - **0.1 (22/11/2026):** first release.
 
 Feedback is welcome in the [TXP5 Custom Fields Management](https://forum.textpattern.com/viewtopic.php?id=52669) forum thread or as GitHub issues.
